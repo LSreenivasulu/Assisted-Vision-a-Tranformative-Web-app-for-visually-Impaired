@@ -1,0 +1,124 @@
+
+package com.example.finaltensorflowmodel3;
+import android.content.Context;
+import android.content.res.AssetFileDescriptor;
+import android.graphics.Bitmap;
+import android.graphics.RectF;
+import android.util.Log;
+
+import org.tensorflow.lite.Interpreter;
+import org.tensorflow.lite.support.image.TensorImage;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.MappedByteBuffer;
+import java.nio.channels.FileChannel;
+import java.util.ArrayList;
+import java.util.List;
+
+public class YoloModel {
+    private Interpreter interpreter;
+    private static final int INPUT_SIZE = 416; // Adjust based on your model
+    private static final String MODEL_FILENAME = "yolo11n_float32.tflite";
+
+    public YoloModel(Context context) {
+        try {
+            interpreter = new Interpreter(loadModelFile(context));
+        } catch (IOException e) {
+            Log.e("YOLO", "Error reading model", e);
+        }
+    }
+
+    private MappedByteBuffer loadModelFile(Context context) throws IOException {
+        AssetFileDescriptor fileDescriptor = context.getAssets().openFd(MODEL_FILENAME);
+        FileInputStream inputStream = new FileInputStream(fileDescriptor.getFileDescriptor());
+        FileChannel fileChannel = inputStream.getChannel();
+        long startOffset = fileDescriptor.getStartOffset();
+        long declaredLength = fileDescriptor.getDeclaredLength();
+        return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength);
+    }
+
+    public List<DetectionResult> detect(Bitmap bitmap) {
+        Bitmap resizedBitmap = Bitmap.createScaledBitmap(bitmap, INPUT_SIZE, INPUT_SIZE, true);
+
+        // Prepare input tensor
+        float[][][][] input = preprocessBitmap(resizedBitmap);
+
+        // Prepare output buffer (shape depends on YOLO version)
+        float[][][] output = new float[1][2535][85]; // Example: YOLOv5 80 classes
+
+        // Run inference
+        interpreter.run(input, output);
+
+        // Post-process output
+        return postprocess(output[0]);
+    }
+
+    private float[][][][] preprocessBitmap(Bitmap bitmap) {
+        int batchNum = 0;
+        float[][][][] input = new float[1][INPUT_SIZE][INPUT_SIZE][3];
+
+        for (int x = 0; x < INPUT_SIZE; x++) {
+            for (int y = 0; y < INPUT_SIZE; y++) {
+                int pixel = bitmap.getPixel(x, y);
+                input[batchNum][y][x][0] = ((pixel >> 16) & 0xFF) / 255.0f;
+                input[batchNum][y][x][1] = ((pixel >> 8) & 0xFF) / 255.0f;
+                input[batchNum][y][x][2] = (pixel & 0xFF) / 255.0f;
+            }
+        }
+
+        return input;
+    }
+
+    private List<DetectionResult> postprocess(float[][] predictions) {
+        List<DetectionResult> results = new ArrayList<>();
+
+        for (float[] pred : predictions) {
+            float confidence = pred[4];
+            if (confidence > 0.5) {
+                float x = pred[0];
+                float y = pred[1];
+                float w = pred[2];
+                float h = pred[3];
+
+                int classId = -1;
+                float maxClass = 0;
+                for (int i = 5; i < pred.length; i++) {
+                    if (pred[i] > maxClass) {
+                        classId = i - 5;
+                        maxClass = pred[i];
+                    }
+                }
+
+                if (maxClass > 0.5) {
+                    RectF box = new RectF(
+                            x - w / 2,
+                            y - h / 2,
+                            x + w / 2,
+                            y + h / 2
+                    );
+                    results.add(new DetectionResult(classId, confidence * maxClass, box));
+                }
+            }
+        }
+
+        return results;
+    }
+
+    public void close() {
+        interpreter.close();
+    }
+
+    public static class DetectionResult {
+        public int classId;
+        public float score;
+        public RectF boundingBox;
+
+        public DetectionResult(int classId, float score, RectF boundingBox) {
+            this.classId = classId;
+            this.score = score;
+            this.boundingBox = boundingBox;
+        }
+    }
+}
+

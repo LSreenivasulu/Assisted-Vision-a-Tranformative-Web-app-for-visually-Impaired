@@ -1,0 +1,18 @@
+Welcome to your smart assistant — making everyday tasks simpler. "
+                        + "This application helps you understand your surroundings using smart technology. "
+                        + "It detects objects using the live camera and tells you how far they are. "
+                        + "Press the volume up button to capture an image. "
+                        + "Press the volume down button to hear the prediction output. "
+
+                        + "Application features are as follows. "
+                        + "First, set your emergency phone number using voice input. "
+
+                        + "There are three main modes. "
+                        + "Mode one is voice interaction, where you can speak to control the app. "
+                        + "Mode two is camera mode, which detects objects and announces their distance. "
+                        + "Mode three is Chat GPT mode, where you can ask any question and receive spoken answers. "
+
+                        + "In case of emergency, say help emergency option. "
+                        + "The application will automatically get your location and send it with an SMS to your emergency contact. "
+
+                        + "To close the application, say exit .";
